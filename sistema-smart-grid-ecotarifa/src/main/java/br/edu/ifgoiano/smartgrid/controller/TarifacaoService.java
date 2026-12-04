@@ -105,6 +105,26 @@ public class TarifacaoService {
         dao.atualizarConsumo(macAddress, novoConsumo, novaBandeira);
     }
 
+    /**
+     * Atualiza o status operacional (disjuntor virtual) de um medidor industrial no banco.
+     *
+     * @param macAddress endereço MAC do medidor
+     * @param novoStatus {@link MedidorInteligente#STATUS_ATIVO} ou {@link MedidorInteligente#STATUS_DESLIGADO}
+     */
+    public void atualizarStatusIndustrial(String macAddress, String novoStatus) {
+        dao.atualizarStatusOperacional(macAddress, novoStatus);
+    }
+
+    /**
+     * Remove um medidor industrial do banco de dados pelo endereço MAC.
+     *
+     * @param macAddress endereço MAC do medidor a remover
+     * @return {@code true} se o medidor foi encontrado e removido
+     */
+    public boolean deletarMedidorIndustrial(String macAddress) {
+        return dao.deletar(macAddress);
+    }
+
     // ------------------------------------------------------------------
     // Filtros, agregações e cálculos com Streams API
     // ------------------------------------------------------------------

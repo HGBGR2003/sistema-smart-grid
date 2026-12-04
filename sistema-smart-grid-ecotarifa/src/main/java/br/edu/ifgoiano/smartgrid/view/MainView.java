@@ -37,13 +37,11 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Scanner;
-import java.util.Set;
 
 /**
  * Camada de apresentação (View) do <b>Sistema Smart Grid &amp; EcoTarifa</b>.
@@ -94,13 +92,6 @@ public class MainView {
     private final TarifacaoService service;
     private final List<MedidorResidencial> residenciais = new ArrayList<>();
 
-    /**
-     * MACs dos medidores industriais com disjuntor virtual desligado.
-     * O DAO não persiste o status ao listar, então a View guarda esse estado
-     * e o reaplica sempre que os medidores são recarregados do banco.
-     */
-    private final Set<String> industriaisDesligados = new HashSet<>();
-
     private JFrame janela;
     private DefaultTableModel modeloIndustrial;
     private JTable tabelaIndustrial;
@@ -138,18 +129,12 @@ public class MainView {
     }
 
     /**
-     * Lê os medidores industriais do H2 e reaplica o estado do disjuntor virtual.
+     * Lê os medidores industriais do H2 com tensão e status operacional restaurados do banco.
      *
-     * @return medidores industriais com o status operacional correto
+     * @return medidores industriais persistidos
      */
     private List<MedidorIndustrial> carregarIndustriais() {
-        List<MedidorIndustrial> lista = service.listarMedidoresIndustriais();
-        for (MedidorIndustrial m : lista) {
-            if (industriaisDesligados.contains(m.getMacAddress())) {
-                m.desligarDisjuntorVirtual();
-            }
-        }
-        return lista;
+        return service.listarMedidoresIndustriais();
     }
 
     /**
@@ -488,11 +473,14 @@ public class MainView {
         btnSimular.addActionListener(e -> simularBandeirasSelecionado());
         JButton btnDisjuntor = new JButton("Ligar/Desligar disjuntor");
         btnDisjuntor.addActionListener(e -> alternarDisjuntorIndustrial());
+        JButton btnRemover = new JButton("Remover");
+        btnRemover.addActionListener(e -> removerIndustrial());
 
         JPanel acoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         acoes.add(btnAtualizar);
         acoes.add(btnSimular);
         acoes.add(btnDisjuntor);
+        acoes.add(btnRemover);
 
         JPanel rodape = new JPanel(new BorderLayout());
         rodape.add(form, BorderLayout.CENTER);
@@ -777,13 +765,29 @@ public class MainView {
         if (mac == null) {
             return;
         }
-        executarAcao(() -> {
-            if (industriaisDesligados.remove(mac)) {
-                return "Disjuntor virtual do medidor " + mac + " religado.";
+        service.buscarIndustrialPorMac(mac).ifPresent(m -> executarAcao(() -> {
+            if (m.isAtivo()) {
+                service.atualizarStatusIndustrial(mac, MedidorInteligente.STATUS_DESLIGADO);
+                return "Disjuntor virtual do medidor " + mac + " desligado no H2 (fatura bloqueada).";
             }
-            industriaisDesligados.add(mac);
-            return "Disjuntor virtual do medidor " + mac + " desligado (fatura bloqueada).";
-        });
+            service.atualizarStatusIndustrial(mac, MedidorInteligente.STATUS_ATIVO);
+            return "Disjuntor virtual do medidor " + mac + " religado no H2.";
+        }));
+    }
+
+    private void removerIndustrial() {
+        String mac = macSelecionado(tabelaIndustrial, "industrial");
+        if (mac == null) {
+            return;
+        }
+        int resposta = JOptionPane.showConfirmDialog(janela, "Remover o medidor industrial " + mac + " do banco H2?",
+                "Confirmar remoção", JOptionPane.YES_NO_OPTION);
+        if (resposta == JOptionPane.YES_OPTION) {
+            executarAcao(() -> {
+                service.deletarMedidorIndustrial(mac);
+                return "Medidor industrial " + mac + " removido do banco H2.";
+            });
+        }
     }
 
     private void alternarDisjuntorResidencial() {

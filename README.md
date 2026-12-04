@@ -3,9 +3,10 @@
 <div align="center">
 
   <img src="https://img.shields.io/badge/Status-Concluído-brightgreen?style=for-the-badge" alt="Status" />
-  <img src="https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 25" />
+  <img src="https://img.shields.io/badge/Java-21+-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21+" />
   <img src="https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven" />
   <img src="https://img.shields.io/badge/H2_Database-In--Memory-003545?style=for-the-badge&logo=h2&logoColor=white" alt="H2" />
+  <img src="https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white" alt="JUnit 5" />
 
 </div>
 
@@ -25,7 +26,7 @@ Jeanderson Honorato de Souza
 
 ## 📌 Sobre o Projeto
 
-O **Sistema Smart Grid & EcoTarifa** é uma solução computacional orientada a objetos desenvolvida em **Java 25** para simulação, monitoramento e gerenciamento inteligente de distribuição de energia elétrica em redes inteligentes (*Smart Grids*).
+O **Sistema Smart Grid & EcoTarifa** é uma solução computacional orientada a objetos desenvolvida em **Java 21+** para simulação, monitoramento e gerenciamento inteligente de distribuição de energia elétrica em redes inteligentes (*Smart Grids*).
 
 O sistema integra **telemetria bidirecional** de medidores inteligentes (*Smart Meters*), **microgeração distribuída (energia solar fotovoltaica)** com compensação de créditos (*Net Metering*), **bandeiras tarifárias dinâmicas**, **persistência relacional com H2 em memória via JDBC**, **análises consolidadas com Java Streams API** e uma **interface gráfica em Java Swing** (com suporte adicional ao **modo console** via `--console`).
 
@@ -52,15 +53,18 @@ O sistema integra **telemetria bidirecional** de medidores inteligentes (*Smart 
 
 - 🗄️ **Persistência de Dados (DAO + JDBC + H2):**
   - Banco de dados relacional **H2 em memória** gerenciado por `ConnectionFactory` (com validação de nome de banco e `DB_CLOSE_DELAY=-1`).
-  - Camada `ConsumoDAOJBC` com criação automática de tabelas (`medidor` e `medidor_industrial`), `PreparedStatement` contra SQL Injection e controle manual de transações (`commit` / `rollback`).
+  - Camada `ConsumoDAOJBC` com criação automática de tabelas (`medidor` e `medidor_industrial`), CRUD completo (incluindo atualização de status operacional/disjuntor e exclusão transacional), restauração de tensão e status operacional, `PreparedStatement` contra SQL Injection e controle manual de transações (`commit` / `rollback`).
 
 - 📊 **Análises com Streams API (`TarifacaoService`):**
   - Filtros por status operacional, tipo de consumidor, bandeira tarifária e perfil prossumidor.
   - Agregações de consumo industrial, agrupamento de consumo por bandeira, busca de maior consumidor, soma de créditos solares e faturamento polimórfico consolidado com `BigDecimal`.
 
 - 🖥️ **Interface Gráfica Swing + Modo Console (`MainView`):**
-  - Cartões de resumo em tempo real, tabelas ordenáveis com destaque colorido de status/bandeiras, cadastro/atualização no H2, gráfico ASCII da curva de carga horária e relatório consolidado.
+  - Cartões de resumo em tempo real, tabelas ordenáveis com destaque colorido de status/bandeiras, cadastro/atualização/remoção no H2, gráfico ASCII da curva de carga horária e relatório consolidado.
   - Executável independente (`.jar` com H2 embutido + `executar.bat`) com opção `--console`.
+
+- 🧪 **Testes Automatizados (`JUnit 5`):**
+  - Suíte com 14 testes unitários e de integração cobrindo regras de tarifação, *Net Metering*, exceções verificadas, serialização (`transient`), operações transacionais no H2 (em bancos isolados) e agregações com Streams API.
 
 ---
 
@@ -165,6 +169,8 @@ classDiagram
         +buscarTodos() List~MedidorIndustrial~
         +buscarPorMac(String) MedidorIndustrial
         +atualizarConsumo(String, double, BandeiraTarifaria) void
+        +atualizarStatusOperacional(String, String) void
+        +deletar(String) boolean
     }
     class TarifacaoService {
         -ConsumoDAOJBC dao
@@ -173,6 +179,8 @@ classDiagram
         +listarMedidoresIndustriais() List~MedidorIndustrial~
         +buscarIndustrialPorMac(String) Optional~MedidorIndustrial~
         +atualizarConsumoIndustrial(String, double, BandeiraTarifaria) void
+        +atualizarStatusIndustrial(String, String) void
+        +deletarMedidorIndustrial(String) boolean
         +filtrarAtivos(List) List
         +filtrarPorTipo(List, String) List
         +filtrarIndustriaisPorBandeira(List, BandeiraTarifaria) List
@@ -218,31 +226,40 @@ classDiagram
 sistema-smart-grid/
 ├── README.md                                          # Documentação principal do repositório
 └── sistema-smart-grid-ecotarifa/                      # Módulo do projeto Java com Maven
-    ├── pom.xml                                        # Maven + H2 + Shade (JAR executável) + Javadoc
+    ├── pom.xml                                        # Maven + H2 + JUnit 5 + Shade (JAR executável) + Javadoc
     ├── executar.bat                                   # Atalho executável para Windows (GUI / --console)
+    ├── diagram/                                       # Diagrama de classes UML do projeto
     ├── dist/
     │   └── smart-grid-ecotarifa.jar                   # JAR executável pronto (com H2 embutido)
     └── src/
-        └── main/
-            ├── java/br/edu/ifgoiano/smartgrid/
-            │   ├── controller/
-            │   │   └── TarifacaoService.java          # Streams API, filtros e regras de negócio (Guilherme) ✅
-            │   ├── dao/
-            │   │   ├── ConnectionFactory.java         # Fábrica de conexões JDBC/H2 (Vinícius) ✅
-            │   │   └── ConsumoDAOJBC.java             # DDL (Vinícius) + CRUD transacional (Henrique Gabriel) ✅
-            │   ├── exception/
-            │   │   └── RegraTarifacaoException.java   # Exceção verificada de tarifação (Philipy) ✅
-            │   ├── model/
-            │   │   ├── BandeiraTarifaria.java         # Enum de bandeiras tarifárias (Lara) ✅
-            │   │   ├── CalculadoraTarifaria.java      # Interface polimórfica de fatura (Philipy) ✅
-            │   │   ├── MedidorInteligente.java        # Superclasse abstrata dos medidores (Lara) ✅
-            │   │   ├── MedidorIndustrial.java         # Medidor industrial (Philipy) ✅
-            │   │   └── MedidorResidencial.java        # Medidor residencial / Prossumidor solar (Philipy) ✅
-            │   └── view/
-            │       ├── MainView.java                  # Interface Swing + Modo console (Jeanderson) ✅
-            │       └── Main.java                      # Classe auxiliar de entrada (Jeanderson) ✅
-            └── resources/
-                └── .gitkeep
+        ├── main/
+        │   ├── java/br/edu/ifgoiano/smartgrid/
+        │   │   ├── controller/
+        │   │   │   └── TarifacaoService.java          # Streams API, filtros e regras de negócio (Guilherme) ✅
+        │   │   ├── dao/
+        │   │   │   ├── ConnectionFactory.java         # Fábrica de conexões JDBC/H2 (Vinícius) ✅
+        │   │   │   └── ConsumoDAOJBC.java             # DDL (Vinícius) + CRUD transacional (Henrique Gabriel) ✅
+        │   │   ├── exception/
+        │   │   │   └── RegraTarifacaoException.java   # Exceção verificada de tarifação (Philipy) ✅
+        │   │   ├── model/
+        │   │   │   ├── BandeiraTarifaria.java         # Enum de bandeiras tarifárias (Lara) ✅
+        │   │   │   ├── CalculadoraTarifaria.java      # Interface polimórfica de fatura (Philipy) ✅
+        │   │   │   ├── MedidorInteligente.java        # Superclasse abstrata dos medidores (Lara) ✅
+        │   │   │   ├── MedidorIndustrial.java         # Medidor industrial (Philipy) ✅
+        │   │   │   └── MedidorResidencial.java        # Medidor residencial / Prossumidor solar (Philipy) ✅
+        │   │   └── view/
+        │   │       ├── MainView.java                  # Interface Swing + Modo console (Jeanderson) ✅
+        │   │       └── Main.java                      # Classe auxiliar de entrada (Jeanderson) ✅
+        │   └── resources/
+        │       └── .gitkeep
+        └── test/
+            └── java/br/edu/ifgoiano/smartgrid/
+                ├── controller/
+                │   └── TarifacaoServiceTest.java      # Testes da camada de serviço e Streams API ✅
+                ├── dao/
+                │   └── ConsumoDAOJBCTest.java         # Testes de persistência e transações JDBC/H2 ✅
+                └── model/
+                    └── MedidoresTest.java             # Testes de modelos, Net Metering e exceções ✅
 ```
 
 ---
@@ -254,7 +271,7 @@ sistema-smart-grid/
 | 1 | **Lara Antonia Marques Oliveira** | Arquiteta de Domínio | `model/MedidorInteligente.java`, `model/BandeiraTarifaria.java` | 🟢 Concluído |
 | 2 | **Philipy Dekam Silva de Oliveira** | Especialista em Polimorfismo | `model/CalculadoraTarifaria.java`, `model/MedidorResidencial.java`, `model/MedidorIndustrial.java`, `exception/RegraTarifacaoException.java` | 🟢 Concluído |
 | 3 | **Vinícius Soares de Melo** | Engenheiro H2 | `dao/ConnectionFactory.java`, método `criarTabelas()` em `ConsumoDAOJBC` | 🟢 Concluído |
-| 4 | **Henrique Gabriel Barbosa Guida Rodrigues** | Desenvolvedor JDBC | Métodos `salvar()`, `buscarTodos()`, `buscarPorMac()` e `atualizarConsumo()` em `ConsumoDAOJBC` | 🟢 Concluído |
+| 4 | **Henrique Gabriel Barbosa Guida Rodrigues** | Desenvolvedor JDBC | CRUD transacional (`salvar`, `buscarTodos`, `buscarPorMac`, `atualizarConsumo`, `atualizarStatusOperacional`, `deletar`) em `ConsumoDAOJBC` | 🟢 Concluído |
 | 5 | **Guilherme Meira de Melo** | Mago das Streams API | `controller/TarifacaoService.java` (filtros, somas, agrupamentos e comparativos) | 🟢 Concluído |
 | 6 | **Jeanderson Honorato de Souza** | Tech Lead / Integrador | `view/MainView.java`, `view/Main.java` e revisão de Javadoc | 🟢 Concluído |
 
@@ -264,9 +281,10 @@ sistema-smart-grid/
 
 | Tecnologia | Finalidade |
 | :--- | :--- |
-| **Java 25** | Linguagem principal, Streams API, Serialização e interface gráfica Swing |
+| **Java 21+** | Linguagem principal, Streams API, Serialização e interface gráfica Swing |
 | **Apache Maven** | Build, gerenciamento de dependências, empacotamento (`maven-shade-plugin`) e Javadoc |
 | **H2 Database 2.5.252** | Banco de dados relacional em memória via JDBC |
+| **JUnit 5 (5.11.4)** | Testes unitários e de integração com bancos H2 isolados |
 | **Git & GitHub** | Controle de versionamento e colaboração da equipe |
 | **VS Code / IntelliJ IDEA** | Ambientes de Desenvolvimento Integrado (IDE) |
 
@@ -274,7 +292,7 @@ sistema-smart-grid/
 
 ## ⚙️ Pré-requisitos
 
-- **Java Development Kit (JDK):** Versão 25 (ou superior).
+- **Java Development Kit (JDK):** Versão 21 (ou superior).
 - **Apache Maven:** Versão 3.8 ou superior (apenas para recompilar; para rodar o `.jar` pronto basta o Java).
 
 ```bash
@@ -304,12 +322,17 @@ cd sistema-smart-grid/sistema-smart-grid-ecotarifa
   java -jar dist/smart-grid-ecotarifa.jar --console
   ```
 
-### 3. Compilar e Empacotar com o Maven (opcional)
+### 3. Executar os Testes Automatizados
+```bash
+mvn test
+```
+
+### 4. Compilar e Empacotar com o Maven (opcional)
 ```bash
 mvn clean package
 ```
 
-### 4. Gerar Documentação Javadoc
+### 5. Gerar Documentação Javadoc
 ```bash
 mvn javadoc:javadoc
 ```
